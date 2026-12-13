@@ -1,5 +1,6 @@
 name: Import listening audio
 on: push
+concurrency: listening-import
 permissions:
   contents: write
 jobs:
@@ -31,7 +32,15 @@ jobs:
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- '*.mp3' '*.MP3' '*.m4a'
+          python3 - <<'PY'
+          import pathlib, subprocess
+          files = [p for p in sorted(pathlib.Path('.').iterdir()) if p.suffix.lower() in {'.mp3','.m4a'}]
+          for offset in range(0,len(files),30):
+              subprocess.run(['git','add','--',*map(str,files[offset:offset+30])],check=True)
+              if subprocess.run(['git','diff','--cached','--quiet']).returncode:
+                  subprocess.run(['git','commit','-m','Add listening audio batch'],check=True)
+                  subprocess.run(['git','push'],check=True)
+          PY
           git rm .github/workflows/import-listening.yml
           git commit -m 'Add remaining listening audio'
           git push
